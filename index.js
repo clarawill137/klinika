@@ -6,6 +6,7 @@
 import * as C from './core.js';
 import * as D from './data.js';
 import * as U from './ui.js';
+import * as B from './body.js';
 
 const ID = 'klinika';
 let api = null;
@@ -16,11 +17,13 @@ function register() {
     B.register({
         id: ID,
         init(a) { api = a; C.setApi(a); },
-        prompt: (type) => C.promptNote(type),
+        prompt: (type) => [C.promptNote(type), (() => { try { return B.bodyPrompt(type); } catch (e) { console.warn('[Клиника] тело', e); return ''; } })()].filter(Boolean).join('\n'),
         chron: (i) => C.chronHook(i),
         afterPost: (i, j, m) => {
             try { C.zRestore(); } catch { /* */ }
             const t = C.afterPost(i, j, m);
+            // 1.6: ИППП после близости и подсказка «рано после родов или раны» (body.js)
+            try { t.push(...B.bodyAfterPost()); } catch (e) { console.warn('[Клиника] тело', e); }
             if (t.length) C.toast('info', t.slice(0, 4).map(C.esc).join(' · '));
             U.renderSoon();
         },
@@ -76,6 +79,7 @@ function settingsDrawer() {
             <label>Заметка модели <select data-klc="prompt">${opt('auto', s.prompt, 'когда есть что сказать')}${opt('always', s.prompt, 'всегда')}${opt('off', s.prompt, 'выкл')}</select></label>
             <label>Исходы, досье и снимки пишет <select data-klc="model">${opt('deep', s.model, 'умная модель Life')}${opt('chron', s.model, 'модель Летописца')}</select></label>
             <label>Эпоха <select data-klc="eraMode">${opt('auto', s.eraMode, 'по дате истории')}${D.ERAS.map(e => opt(e.id, s.eraMode, e.title)).join('')}</select></label>
+            ${B.bodyCfgHtml()}
             <small>Палочка или пульт Life → «Клиника», команда <code>/klinika</code> (today · pats · scans · docs · plan). Нужен Life.</small>
             <div class="menu_button" id="kl_open" style="margin-top:6px">Открыть</div>
         </div>

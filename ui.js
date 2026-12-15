@@ -2,6 +2,7 @@
 // Врачи · План. Кнопки — data-k, поля — data-kf (сущность:поле), загрузка — data-kup. Листы — в .kl-modal.
 
 import * as C from './core.js';
+import * as B from './body.js';
 import * as D from './data.js';
 import * as S from './scans.js';
 import * as H from './story.js';
@@ -286,6 +287,8 @@ function patHtml() {
     <div class="kl-recs">${ws.slice(-5).reverse().map(x => `<div><span>${esc(C.fmtDay(x.day, true))}</span><b>${esc(String(x.kg))} кг</b>${x.src === 'post' ? srcChip(x) : `${srcChip(x)}${btn('delRec', ic('x'), attr({ who: k, list: 'weights', id: x.id }), 'ico sm ghost')}`}</div>`).join('')}</div>
     ${!p.height ? '<div class="kl-hint">Впиши рост — посчитаю ИМТ и коридор набора в беременность.</div>' : ''}` : empty('Взвешиваний нет. «+» — записать, или вес придёт из постов и приёмов.')}
     ${pg && ws.length ? field('Вес до беременности', inp('pat', k, 'baseKg', p.baseKg || '', `${ws[0].kg} — первая запись`, 'text', 'inputmode="decimal" autocomplete="off"'), 'для коридора набора') : ''}
+
+    ${(() => { try { return B.bodyHtml(who); } catch (e) { console.warn('[Клиника] тело', e); return ''; } })()}
 
     ${sec('Показатели', btn('formVitals', ic('plus'), attr({ who }), 'ico sm'))}
     <div class="kl-vits">${['sys', 'hr', 'spo2', 't', 'rr'].map(vcell).join('')}</div>
@@ -1013,7 +1016,7 @@ export function onClick(e) {
     const inside = !!el.closest('#kl-dialog');
     if (!inside && !(el.dataset.k === 'open' && el.closest('.kl-scene, .kl-prow, .kl-trk'))) return;
     const k = el.dataset.k;
-    const h = HANDLERS[k];
+    const h = HANDLERS[k] || (B.HANDLERS_BODY[k] ? (x, ev) => { const r = B.HANDLERS_BODY[k](x, ev); renderSoon(); return r; } : null);
     if (!h) return;
     e.preventDefault();
     e.stopPropagation();
@@ -1097,8 +1100,11 @@ async function upload(el) {
 
 export function sceneHtml() {
     const s = C.sceneSummary();
-    if (!s) return '';
-    const parts = [];
+    let rest = [];
+    try { rest = B.bodyScene(); } catch { /* */ }
+    if (!s && !rest.length) return '';
+    const parts = rest.map(t => `<span>⚕ ${esc(t)}</span>`);
+    if (!s) return `<button class="kl-scene" data-k="open" data-tab="pats">${parts.join('')}</button>`;
     if (s.live) parts.push(`<b>${ic('stetho')} Приём идёт в сцене</b>`);
     for (const p of s.today) parts.push(`<span>${ic('calendar')}${esc(p.time || 'сегодня')} · ${esc(C.short(C.docLabel(p.doc) || 'врач'))} → ${esc(C.short(p.who))}</span>`);
     for (const x of s.fl) parts.push(`<span>${esc(C.short(x.who))}: ${x.f.map(y => esc(y.t)).join(', ')}</span>`);

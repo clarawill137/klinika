@@ -11,6 +11,9 @@ import * as D from './data.js';
 
 export let A = null;
 export function setApi(a) { A = a; }
+/** 1.6 (body.js): api Life — еда по дням, прошлые сцены близости, тело. */
+export const lifeApi = () => A;
+export const metaOf = () => chatMeta();
 
 const ctx = () => SillyTavern.getContext();
 export const MODULE = 'klinika';
@@ -92,6 +95,13 @@ const DEF = {
     zdocs: true,          // врачи Зёрнышка (Васкез, педиатр) ведутся здесь: досье, приёмы, записи, УЗИ
     fx: true,
     eraMode: 'auto',
+    // 1.6 (body.js): калории по еде из Life, ИППП после близости, подсказка «рано после родов или раны»
+    kcal: true,
+    kcalFeed: true,
+    sti: true,
+    stiRandom: false,
+    rest: true,
+    restModel: false,
 };
 
 export function cfg() {
@@ -330,6 +340,8 @@ export function loadZ() {
     return zP;
 }
 export const hasZ = () => !!Z;
+/** 1.6 (body.js): движок Зёрнышка — дети и роды. */
+export const zApi = () => Z || null;
 /** Врачи Зёрнышка ведутся здесь (есть его модуль врачей и не выключено в настройках). */
 export const hasZD = () => !!(Z && ZD && cfg().zdocs !== false);
 /** Для тестов и мостов: подложить модули Зёрнышка. */
