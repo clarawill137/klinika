@@ -90,7 +90,10 @@ function kcalNote(who) {
     const today = C.storyDay();
     const full = kcalDays(who).filter(d => d.key !== today).slice(-2);
     const norm = kcalNorm(who);
-    if (full.length < 2 || !full.every(d => d.kcal < norm * 0.5)) return '';
+    // Журнал знает только то, что назвали в постах: «кофе» за весь день — не голодовка. Судим по дням, где еда расписана
+    // (три записи и больше), и по обычной норме — без «ест за двоих» у сыворотки.
+    const plain = Math.min(norm, 2500);
+    if (full.length < 2 || !full.every(d => d.n >= 3 && d.kcal < plain * 0.4)) return '';
     return `[Тело ${C.short(who)}: последние дни ест очень мало — слабость, холодные руки, раздражительность, может закружиться голова. Покажи мелочами, без цифр.]`;
 }
 
@@ -113,6 +116,8 @@ export function bodyAfterPost() {
     let past = [];
     try { past = L()?.heatPast?.() || []; } catch { /* */ }
     const len = C.chat().length;
+    // 0.4.1: первый раз в этом чате — прошлое не разыгрываем: кубик и подсказки только на новые сцены
+    if (!s.init) { s.init = 1; s.seen = past.filter(e => Number.isFinite(e?.to) && e.to < len - 2).map(e => e.to); }
     for (const e of past) {
         if (!Number.isFinite(e?.to) || e.to >= len || s.seen.includes(e.to)) continue;
         s.seen.push(e.to);

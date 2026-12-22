@@ -12,9 +12,9 @@ const ID = 'klinika';
 let api = null;
 
 function register() {
-    const B = globalThis.LifeBridge;
-    if (!B?.register) return false;
-    B.register({
+    const LB = globalThis.LifeBridge;   // не B: так зовётся body.js — до 0.4.1 мост его закрывал, и «тело» молчало
+    if (!LB?.register) return false;
+    LB.register({
         id: ID,
         init(a) { api = a; C.setApi(a); },
         prompt: (type) => [C.promptNote(type), (() => { try { return B.bodyPrompt(type); } catch (e) { console.warn('[Клиника] тело', e); return ''; } })()].filter(Boolean).join('\n'),

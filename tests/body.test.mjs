@@ -29,7 +29,8 @@ ok('1 калории: по словам, напитки, норма', () => {
 
 ok('2 калории по дням и примета модели, когда ест мало', () => {
     meals = [
-        { who: 'Хеди', key: '2024-12-25', what: 'яблоко', kind: 'food' }, { who: 'Хеди', key: '2024-12-26', what: 'чай', kind: 'drink' },
+        ...['яблоко', 'чай', 'кофе'].map(what => ({ who: 'Хеди', key: '2024-12-25', what, kind: what === 'яблоко' ? 'food' : 'drink' })),
+        ...['чай', 'крекер', 'вода'].map(what => ({ who: 'Хеди', key: '2024-12-26', what, kind: what === 'крекер' ? 'food' : 'drink' })),
         { who: 'Хеди', key: '2024-12-27', what: 'омлет', kind: 'food' }, { who: 'Bucky Barnes', key: '2024-12-27', what: 'стейк', kind: 'food' },
     ];
     const d = B.kcalDays('Хеди');
@@ -38,6 +39,11 @@ ok('2 калории по дням и примета модели, когда е
     ctx.chat = [{ mes: 'x' }];
     const note = B.bodyPrompt('normal');
     assert.ok(/Хеди: последние дни ест очень мало/.test(note), note);
+    // 0.4.1: в постах за день назвали один чай — это не голодовка, а неподробный журнал
+    const all = meals;
+    meals = meals.filter((m, i) => i % 3 === 0);
+    assert.equal(B.bodyPrompt('normal'), '');
+    meals = all;
 });
 
 ok('3 ИППП: кубик после близости с носителем, итог тихо', () => {

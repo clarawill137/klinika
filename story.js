@@ -54,7 +54,7 @@ export function pieces({ from = 0, to = C.lastIndex(), who = '' } = {}) {
         let gap = false;
         ss.forEach((s, k) => { if (keep[k]) { body += body ? `${gap ? ' … ' : ' '}${s}` : s; gap = false; } else if (body) gap = true; });
         if (!body) continue;
-        out.push({ i, day: C.dayOf(i), name: m.is_user ? C.userName() : C.canon(m.name || '—'), text: cut(body, 1800) });
+        out.push({ i, day: C.dayOf(i), name: m.is_user ? C.userName() : C.canon(m.name || '—'), text: cut(body, 3000) });
     }
     return { list: out, posts, to: end };
 }

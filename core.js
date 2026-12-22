@@ -17,7 +17,7 @@ export const metaOf = () => chatMeta();
 
 const ctx = () => SillyTavern.getContext();
 export const MODULE = 'klinika';
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.1';
 
 // ───────────── мелочи ─────────────
 
@@ -37,7 +37,7 @@ export const plural = (n, a, b, c) => { const x = Math.abs(n) % 100, y = x % 10;
 
 export function plain(mes) {
     return String(mes || '')
-        .replace(/<(horae\w*|details|think|thinking|summary|style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<(horae\w*|details|think|thinking|summary|style|script|compass|matrix)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
         .replace(/<[^>]+>/g, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_~`#|]/g, '').replace(/[ \t]+/g, ' ').trim();
 }
 
@@ -1437,7 +1437,7 @@ export async function readUserPost(i) {
     userBusy.add(key);
     try {
         const k = clock();
-        const usr = `${chronInputLine()}\nДата истории: ${[dayOfMes(i), k.time].filter(Boolean).join(', ') || 'неизвестна'}.\nПОСТ (пишет ${canon(m.name) || userName()}):\n${cut(text, 7000)}`;
+        const usr = `${chronInputLine()}\nДата истории: ${[dayOfMes(i), k.time].filter(Boolean).join(', ') || 'неизвестна'}.\nПОСТ (пишет ${canon(m.name) || userName()}):\n${cut(text, 16000)}`;
         const j = await A.askJson([{ role: 'system', content: `${USER_SYS}\n${CHRON_RULE}` }, { role: 'user', content: usr }], 900, { what: 'Клиника: твой пост', check: (x) => x && typeof x === 'object' });
         if (chat()[i] !== m || keyOf(m) !== key) return [];
         return afterPost(i, { kl: j?.kl && typeof j.kl === 'object' ? j.kl : j }, m);
