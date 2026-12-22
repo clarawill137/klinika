@@ -224,7 +224,7 @@ function visitFeed(list) {
     return `<div class="kl-list">${list.map(v => {
         const d = C.docById(v.doc) || (v.docName ? { name: v.docName } : null);
         return `<button class="kl-card visit ${toneCls(v.tone)}" data-k="visitView" data-id="${esc(v.id)}">${docAva(d, 'sm')}<div class="kl-card-b">
-        <div class="kl-card-h"><b>${esc(C.short(v.who))}${v.docName ? ` · ${esc(d?.z ? C.docShort(d) : C.short(v.docName))}` : ''}</b>${v.tone ? chip(toneWord(v.tone), toneCls(v.tone)) : v.src === 'post' ? chip('из поста') : v.src === 'story' ? chip('из истории', 'hist') : v.stamp ? chip(v.stamp, 'on') : ''}<span class="kl-date">${esc(C.fmtDay(v.day))}</span></div>
+        <div class="kl-card-h"><b>${esc(C.short(v.who))}${v.docName ? ` · ${esc(d?.z ? C.docShort(d) : C.docPlain(v.docName))}` : ''}</b>${v.tone ? chip(toneWord(v.tone), toneCls(v.tone)) : v.src === 'post' ? chip('из поста') : v.src === 'story' ? chip('из истории', 'hist') : v.stamp ? chip(v.stamp, 'on') : ''}<span class="kl-date">${esc(C.fmtDay(v.day))}</span></div>
         ${v.label && v.label !== 'Своё' ? `<div class="kl-card-t">${esc(v.label)}</div>` : ''}<div class="kl-card-s">${esc(C.cut(v.found || v.said || '', 150))}</div></div></button>`;
     }).join('')}</div>`;
 }

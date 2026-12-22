@@ -19,6 +19,7 @@ function register() {
         init(a) { api = a; C.setApi(a); },
         prompt: (type) => [C.promptNote(type), (() => { try { return B.bodyPrompt(type); } catch (e) { console.warn('[Клиника] тело', e); return ''; } })()].filter(Boolean).join('\n'),
         chron: (i) => C.chronHook(i),
+        rekey: (i, old) => C.rekey(i, old),   // Life 1.11: текст поста поправили, пост тот же
         afterPost: (i, j, m) => {
             try { C.zRestore(); } catch { /* */ }
             const t = C.afterPost(i, j, m);

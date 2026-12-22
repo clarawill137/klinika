@@ -17,7 +17,7 @@ export const metaOf = () => chatMeta();
 
 const ctx = () => SillyTavern.getContext();
 export const MODULE = 'klinika';
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 
 // ───────────── мелочи ─────────────
 
@@ -410,7 +410,8 @@ const zUsKey = (x) => hs(`${x?.img}|${x?.at ?? ''}`);
 export function docShort(d) {
     if (!d) return '';
     if (d.z) return String(d.name || '').trim().split(/\s+/).filter(w => w.length > 2).slice(-1)[0] || d.name;
-    return short(d.name);
+    const n = docPlain(d.name);
+    return n !== str(d.name) ? n.split(/\s+/).slice(-1)[0] : short(n);   // «Доктор Стивен Стрэндж» — Стрэндж, а не «Доктор»
 }
 function zVisits() {
     const m = zMeta();
@@ -618,6 +619,20 @@ export function openZ() {
 
 // ───────────── записи постов ─────────────
 
+// Картинка — не история. SLAY, когда дорисует, меняет её тег (путь, loading/decoding, ролик вместо картинки, метка промта), и
+// ключ, посчитанный по всему тексту, «терял» пост: записанное пропадало, хотя история та же. Ключ — по тексту без картинок;
+// записи, сделанные раньше, узнаём по прежнему виду тега и перекладываем под новый ключ.
+const MEDIA_RE = /<(?:img|video)\b(?:[^>"']|"[^"]*"|'[^']*')*>(?:\s*<\/video>)?/gi;
+const VOL_RE = / (?:loading|decoding|preload|poster|data-iig-error)="[^"]*"| (?:controls|autoplay|loop|muted|playsinline)(?=[ >])/gi;
+export const bareText = (s) => { const t = String(s || ''); return /<(?:img|video)\b/i.test(t) ? t.replace(MEDIA_RE, x => (x.length > 12000 ? x : '<media>')) : t; };
+/** Ключи, под которыми этот же текст записывали до сих пор: как есть и с ещё не нарисованной картинкой. */
+export function oldTexts(mes) {
+    const t = String(mes || '');
+    if (!/<(?:img|video)\b/i.test(t)) return [];
+    const gen = t.replace(MEDIA_RE, x => x.replace(VOL_RE, '').replace(/\bsrc="[^"]*"/i, 'src="[IMG:GEN]"'));
+    return [...new Set([t, gen, gen.replace(/,"pm":"[^"]*"/g, '')])];
+}
+
 const keyMemo = new WeakMap();
 function hash(s) {
     try { if (A?.hash) return A.hash(s); } catch { /* */ }
@@ -630,9 +645,42 @@ export function keyOf(m) {
     const mes = m.mes || '', sw = m.swipe_id ?? 0;
     const c = keyMemo.get(m);
     if (c && c.mes === mes && c.sw === sw) return c.key;
-    const key = `${sw}:${hash(mes)}`;
+    const key = `${sw}:${hash(bareText(mes))}`;
     keyMemo.set(m, { mes, sw, key });
     return key;
+}
+/** Запись поста: под нынешним ключом или под прежним (тогда переезжает). */
+export function recOf(m) {
+    const key = keyOf(m), P = key && M().posts;
+    if (!P) return null;
+    if (P[key]) return P[key];
+    const c = keyMemo.get(m), n = Object.keys(P).length;
+    if (!c || !n || c.miss === n) return null;                 // этот текст уже искали среди стольких записей
+    for (const t of oldTexts(m.mes)) {
+        const old = `${m.swipe_id ?? 0}:${hash(t)}`;
+        if (old === key || !P[old]) continue;
+        P[key] = P[old]; delete P[old];
+        P[key].hk ||= hash(old).slice(0, 7);                   // на записи ссылаются по прежнему ключу
+        touch();
+        return P[key];
+    }
+    c.miss = n;
+    return null;
+}
+/** Life поправил текст поста, а пост тот же (дописан хвост, починена плашка, Реплики подменили фразу): запись остаётся за ним. */
+export function rekey(i, oldMes) {
+    const m = chat()[i], P = M().posts;
+    if (!m) return false;
+    const sw = m.swipe_id ?? 0, key = keyOf(m);
+    for (const t of [bareText(oldMes), String(oldMes ?? '')]) {
+        const old = `${sw}:${hash(t)}`;
+        if (old === key || !P[old]) continue;
+        if (!P[key]) { P[key] = P[old]; P[key].hk ||= hash(old).slice(0, 7); }
+        delete P[old];
+        touch();
+        return true;
+    }
+    return false;
 }
 export const chat = () => ctx().chat || [];
 export const lastIndex = () => chat().length - 1;
@@ -657,12 +705,12 @@ export function world() {
     const c = chat();
     const W = Object.fromEntries(KINDS_EV.map(k => [k, []]));
     for (let i = 0; i < c.length; i++) {
+        const rec = recOf(c[i]);
         const key = keyOf(c[i]);
-        const rec = store[key];
         if (!rec || !Array.isArray(rec.ev)) continue;
         const day = dayOfMes(i);
         // id записи не зависит от номера поста и соседних записей: удалили пост выше или одну запись — ссылки живы
-        const hk = hash(key).slice(0, 7);
+        const hk = rec.hk || hash(key).slice(0, 7);
         rec.ev.forEach((e, n) => { if (W[e.t]) W[e.t].push({ ...e, id: `p${hk}_${e.k ?? n}`, day, mes: i, src: 'post' }); });
     }
     memo = { s, w: W };
@@ -1180,7 +1228,7 @@ export function calEvents(from, to) {
     if (!cfg().on || !hasChat()) return [];
     return planList({ from, to }).filter(p => p.st !== 'miss').map(p => ({
         key: `kl:${p.id}`, d: p.d, time: p.time || '', kind: 'appointment', who: [p.who],
-        title: `${docLabel(p.doc, p.docName) ? `${short(docLabel(p.doc, p.docName))} · ` : ''}${D.visitById(p.kind).name}${p.st === 'done' ? ' ✓' : ''}`,
+        title: `${docLabel(p.doc, p.docName) ? `${docPlain(docLabel(p.doc, p.docName))} · ` : ''}${D.visitById(p.kind).name}${p.st === 'done' ? ' ✓' : ''}`,
     }));
 }
 
@@ -1340,12 +1388,22 @@ export function spendShots(i) {
 
 // ───────────── заметка модели ─────────────
 
+/** «Доктор Имя Фамилия» → «Имя Фамилия»: short() брал первое слово, и модель читала «приём у Доктор». */
+export const docPlain = (n) => str(n).replace(/^(?:доктор|д-р|dr\.?|врач|профессор|проф\.)\s+/i, '') || str(n);
+/** Суть находки: целыми предложениями, а не до буквы («…144 уд/мин. Пл…»). */
+export function gist(t, n = 220) {
+    const s = str(t).replace(/\s+/g, ' ');
+    if (s.length <= n) return s.replace(/[.\s]+$/, '');
+    const head = s.slice(0, n), end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('; '));
+    return (end > n * 0.45 ? head.slice(0, end) : `${head.slice(0, Math.max(head.lastIndexOf(' '), 1)).replace(/[\s,;:—–-]+$/, '')}…`).replace(/[.\s]+$/, '');
+}
+
 function personNote(who) {
     const bits = [];
     const pg = pregnant(who);
     if (pg) {
         const zd = zDocs().find(d => PREG_ROLES.includes(d.role));
-        bits.push(`беременность ${pg.text}${zd?.name ? ` (ведёт ${zd.name})` : ''}`);
+        bits.push(`беременность ${pg.text}${zd?.name ? ` (ведёт ${docPlain(zd.name)})` : ''}`);
     }
     for (const l of limits(who).slice(0, 3)) bits.push(`${l.by ? `${short(l.by)}: ` : ''}${l.t}${l.until ? ` (до ${fmtDay(l.until)})` : ''}`);
     const cs = conds(who).filter(x => x.st === 'active' || x.st === 'chronic').slice(0, 3);
@@ -1367,7 +1425,7 @@ function personNote(who) {
     const aa = artArm();
     if (pi && aa && aa.pct < 80) bits.push(`протез: целостность ${aa.pct}%${aa.note ? ` — ${aa.note}` : ''}`);
     const lv = visits(who).filter(x => x.src !== 'post').pop();
-    if (lv && today && (dayDiff(lv.day, today) ?? 99) <= 3 && lv.found) bits.push(`приём ${fmtDay(lv.day)}${lv.docName ? ` у ${short(lv.docName)}` : ''}: ${cut(lv.found, 140)}`);
+    if (lv && today && (dayDiff(lv.day, today) ?? 99) <= 3 && lv.found) bits.push(`приём ${fmtDay(lv.day)}${lv.docName ? ` (врач — ${docPlain(lv.docName)})` : ''}: ${gist(lv.found, 220)}`);
     return bits.length ? `${short(who)}: ${bits.join('; ')}.` : '';
 }
 export function promptNote(type) {
@@ -1500,8 +1558,8 @@ export const evLine = (e) => { try { return EV_LINE[e.t]?.(e) || ''; } catch { r
 export function postRecs(i) {
     if (!cfg().on) return [];
     const m = chat()[i];
+    const rec = recOf(m);
     const key = keyOf(m);
-    const rec = key && M().posts[key];
     if (!rec || !Array.isArray(rec.ev)) return [];
     return rec.ev.map((e, n) => ({
         id: `kl:${key}:${n}`, g: 'Клиника', icon: 'hospital', t: evLine(e),
@@ -1590,7 +1648,7 @@ export async function patientText(who) {
     const aa = p.implants.some(x => x.kind === 'arm') ? artArm() : null;
     if (aa) out.push(`Протез по данным А.Р.Т.У.Р.а: целостность ${aa.pct}%${aa.note ? ` — ${aa.note}` : ''}.`);
     const pv = visits(who).slice(-4);
-    if (pv.length) out.push(`Прошлые приёмы: ${pv.map(x => `${fmtDay(x.day)}${x.docName ? ` ${short(x.docName)}` : ''} — ${cut(x.found || x.said || '', 120)}`).join('; ')}.`);
+    if (pv.length) out.push(`Прошлые приёмы: ${pv.map(x => `${fmtDay(x.day)}${x.docName ? ` ${docPlain(x.docName)}` : ''} — ${cut(x.found || x.said || '', 120)}`).join('; ')}.`);
 
     const lore = await loreOf(who, MED_LORE_RE, 2600);
     if (lore) out.push(`Из лорбуков о пациенте (тело и здоровье):\n${lore}`);

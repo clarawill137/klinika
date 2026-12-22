@@ -466,4 +466,12 @@ await okA('16 по истории и логике: куски, лист, зап�
     ctx.chatMetadata = keep; ctx.chat = keepChat; world = w0; C.bump();
 });
 
+ok('заметка: врач по имени, находка — целыми предложениями', () => {
+    assert.equal(C.docPlain('Доктор Анна Лоу'), 'Анна Лоу'); assert.equal(C.docPlain('д-р Лоу'), 'Лоу'); assert.equal(C.docPlain('Стрэндж'), 'Стрэндж'); assert.equal(C.docPlain('Докторова'), 'Докторова');
+    assert.equal(C.docShort({ name: 'Доктор Анна Лоу' }), 'Лоу'); assert.equal(C.docShort({ name: 'Шури' }), 'Шури');
+    const long = 'Давление 115/75, пульс 72, белка нет. УЗИ: размер по сроку; сердцебиение ритмичное, 144 уд/мин. Плод расположен в верхней трети полости, тонус в норме, отслойки не видно, яичники без особенностей, следующий визит через две недели.';
+    const g = C.gist(long, 140); assert.ok(/144 уд\/мин$/.test(g) && g.length <= 140, g);
+    assert.equal(C.gist('Норма.', 140), 'Норма'); assert.ok(/…$/.test(C.gist('слово '.repeat(60), 100)));
+});
+
 console.log(`\nВсе ${n} блоков зелёные.`);
